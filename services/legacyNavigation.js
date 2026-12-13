@@ -12,7 +12,7 @@ export function clickLegacyAction(label, root = document) {
     return !!root.querySelector('button[title="Back to My Hot Spring"]');
   }
   const needle = String(label).toLowerCase();
-  const buttons = [...root.querySelectorAll('button')];
+  const buttons = [...root.querySelectorAll('button')].filter(btn => !btn.closest('#mh-student-layer'));
   const visible = buttons.filter(btn => btn.offsetParent !== null);
   const find = list => list.find(btn => (btn.getAttribute('title') || '').toLowerCase().includes(needle))
     || list.find(btn => (btn.textContent || '').trim().toLowerCase().includes(needle));
