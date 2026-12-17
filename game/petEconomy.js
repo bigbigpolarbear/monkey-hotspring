@@ -1,6 +1,8 @@
+import { ALL_DOG_PETS } from './dogPets.js';
 export const INCOME_CAP_DAYS = 7;
 
 export const PET_EARNINGS = {
+  ...Object.fromEntries(ALL_DOG_PETS.map(p => [p.id, { name: p.name, rarity: p.rarity, daily: p.daily }])),
   fish: { name: 'Crystal Goldie', rarity: 'common', daily: 3 },
   duck: { name: 'Splash Sprout', rarity: 'common', daily: 3 },
   turtle: { name: 'Mossback Sage', rarity: 'uncommon', daily: 4 },
@@ -72,7 +74,7 @@ export function estimateOneDay(student = {}) {
     if (!count) return;
     const info = PET_EARNINGS[petId] || { rarity: 'common', daily: 3 };
     const perPet = Math.max(1, Math.round(info.daily * care.multiplier));
-    const contribution = perPet * count;
+    const contribution = petId === 'casper' ? 1 : perPet * count;
     total += contribution;
     breakdown.push({
       petId,
@@ -102,9 +104,13 @@ export function buildPendingPassiveIncome(student = {}, todayKey = localDayKey()
   const elapsed = lastDay ? daysBetweenKeys(lastDay, todayKey) : 1;
   const alreadyCollectedToday = student.dailyEconomy?.lastPassiveCollectionDate === todayKey;
   const days = alreadyCollectedToday ? 0 : Math.max(1, Math.min(INCOME_CAP_DAYS, elapsed || 1));
-  const breakdown = oneDay.breakdown.map(item => ({ ...item, contribution: item.contribution * days }));
+  const breakdown = oneDay.breakdown.map(item => {
+    const earnedDays = item.petId === 'casper' && student.starterPetUnlockedAt
+      ? Math.min(days, Math.max(1, daysBetweenKeys(localDayKey(student.starterPetUnlockedAt), todayKey))) : days;
+    return { ...item, contribution: item.contribution * earnedDays };
+  });
   return {
-    total: oneDay.total * days,
+    total: breakdown.reduce((sum, item) => sum + item.contribution, 0),
     perDay: oneDay.total,
     breakdown,
     care: oneDay.care,

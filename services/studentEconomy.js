@@ -1,3 +1,4 @@
+import { starterPetPatch } from '../game/dogPets.js';
 import { doc, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { buildPendingPassiveIncome, getChallengeBonus, localDayKey } from '../game/petEconomy.js';
@@ -52,5 +53,17 @@ export async function collectChallengeBonus(studentId) {
       'dailyEconomy.lastChallengeBonusAmount': bonus.amount,
     });
     return { amount: bonus.amount, alreadyCollected: false };
+  });
+}
+
+export async function unlockStarterPet(studentId) {
+  return runTransaction(db, async tx => {
+    const ref = doc(db, 'students', studentId);
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return false;
+    const patch = starterPetPatch(snap.data());
+    if (!patch) return false;
+    tx.update(ref, patch);
+    return true;
   });
 }

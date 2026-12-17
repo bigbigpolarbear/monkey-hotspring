@@ -12,7 +12,7 @@ import {
 import { buildPendingPassiveIncome, localDayKey } from '../game/petEconomy.js';
 import { hasClaimedMonaBirthday, isMonaStudent } from '../game/birthdaySurprise.js';
 import { hasAnonymousMonkeyIdentity } from '../game/anonymousIdentity.js';
-import { collectPassiveIncome, subscribeStudent } from '../services/studentEconomy.js';
+import { collectPassiveIncome, subscribeStudent, unlockStarterPet } from '../services/studentEconomy.js';
 import { getStudents } from '../firebase.js';
 import { clickLegacyAction } from '../services/legacyNavigation.js';
 import '../styles/student-experience.css';
@@ -106,6 +106,9 @@ export default function HealthyStudentExperience() {
     setActivePanel(null);
     setStudent(null);
     if (!studentId) return;
+    unlockStarterPet(studentId).then(unlocked => {
+      if (unlocked) setToast('Welcome, Casper! Your Maltese earns 1 point per day. 🐶');
+    }).catch(error => console.warn('Starter pet unlock failed:', error));
     return subscribeStudent(studentId, setStudent, error => console.warn('Student live sync failed:', error));
   }, [studentId]);
 

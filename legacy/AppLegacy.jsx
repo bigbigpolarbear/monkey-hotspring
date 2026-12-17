@@ -1,3 +1,4 @@
+import { ALL_DOG_PETS, DOG_PETS } from '../game/dogPets.js';
 import { giftStudentPet } from '../services/petGifts.js';
 import { useState, useEffect, useRef, useCallback, useMemo, memo, createContext, useContext } from "react";
 import {
@@ -310,6 +311,7 @@ function isStarUserCheck(user, allTeachers) {
    Cosmic pack is special: it can also roll pets from OTHER packs (see rollPack).
 */
 const PET_CATALOG = [
+  ...ALL_DOG_PETS,
   // ── ORIGINAL 9 (universal — any pack can roll these) ──
   { id: "fish",   name: "Crystal Goldie",   emoji: "🐠", rarity: "common",    weeklyIncome: 5  },
   { id: "duck",   name: "Splash Sprout",    emoji: "🦆", rarity: "common",    weeklyIncome: 5  },
@@ -578,8 +580,8 @@ function computeDailyIncome(student) {
   const breakdown = [];
   Object.entries(petCounts).forEach(([petId, count]) => {
     const base = getPetBaseIncome(petId);
-    const perPet = base * happyMul * careMul * streakMul * jailMul;
-    const contribution = Math.round(perPet * count);
+    const perPet = petId === "casper" ? 1 : base * happyMul * careMul * streakMul * jailMul;
+    const contribution = petId === "casper" ? 1 : Math.round(perPet * count);
     if (contribution > 0) {
       breakdown.push({ petId, count, contribution });
       total += contribution;
@@ -636,6 +638,7 @@ const RARITY_COLORS = {
 
 /* ─── MYSTERY PACKS ─── students buy packs, get random pet based on rarity weights */
 const MYSTERY_PACKS = [
+  { id: "dogs", name: "Puppy Surprise Pack", flavor: "🐶", description: "Meet 20 dog breeds! Every pack contains a dog. Casper is your free welcome pet.", price: 100, color: "#d49b67", odds: { common: 45, uncommon: 30, rare: 15, epic: 8, legendary: 2, mythic: 0 } },
   {
     id: "starter",
     name: "Starter Bubble Pack",
@@ -701,9 +704,11 @@ function rollPack(packId, ownedIds = []) {
   //   originals (the original 9 with no packId).
   const universal = PET_CATALOG.filter(p => p.rarity === chosenRarity && !p.packId);
   let pool;
-  if (packId === "mythic") {
+  if (packId === "dogs") {
+    pool = DOG_PETS.filter(p => p.rarity === chosenRarity);
+  } else if (packId === "mythic") {
     // Cosmic: includes themed pets from EVERY pack at this rarity, plus universals.
-    pool = PET_CATALOG.filter(p => p.rarity === chosenRarity);
+    pool = PET_CATALOG.filter(p => p.rarity === chosenRarity && !p.starterOnly);
   } else {
     // Other packs: only their themed pets + universals.
     const themed = PET_CATALOG.filter(p => p.rarity === chosenRarity && p.packId === packId);
@@ -711,7 +716,7 @@ function rollPack(packId, ownedIds = []) {
   }
   // Defensive fallback: if somehow empty (shouldn't happen), grab any common pet
   if (pool.length === 0) {
-    pool = PET_CATALOG.filter(p => p.rarity === "common");
+    pool = packId === "dogs" ? DOG_PETS : PET_CATALOG.filter(p => p.rarity === "common" && !p.starterOnly);
   }
   // 3. Prefer unowned pets, but allow duplicates (yields consolation stars)
   const unowned = pool.filter(p => !ownedIds.includes(p.id));
@@ -3185,6 +3190,28 @@ function PetSVG({ petId, side = "right", centered = false, mood = "neutral", pet
   );
 
   const renderPet = () => {
+    const dog = ALL_DOG_PETS.find(p => p.id === petId);
+    if (dog) {
+      const pointed = dog.shape === 'pointy' || dog.shape === 'short';
+      const wide = dog.shape === 'long' ? 29 : 19;
+      return <g transform={groupTransform}>
+        <title>{dog.name}{dog.id === 'casper' ? ' — Maltese with a wonky tongue' : ''}</title>
+        <path d="M 16 8 Q 39 -12 26 -16" fill="none" stroke={dog.coat} strokeWidth="8" strokeLinecap="round" />
+        <ellipse cy="10" rx={wide} ry={dog.shape === 'tall' ? 23 : 15} fill={dog.coat} stroke="#806f60" strokeWidth="1" />
+        {[-12,12].map(x => <ellipse key={x} cx={x} cy="24" rx="7" ry="5" fill={dog.coat} stroke="#806f60" />)}
+        {[-1,1].map(side => pointed ? <path key={side} d={`M ${side*8} -18 L ${side*20} -39 L ${side*24} -10 Z`} fill={dog.coat} stroke="#806f60" /> : <ellipse key={side} cx={side*20} cy="-8" rx="9" ry="19" fill={dog.coat} stroke="#806f60" />)}
+        <ellipse cy="-11" rx="21" ry="19" fill={dog.coat} stroke="#806f60" />
+        {(dog.shape === 'fluffy' || dog.shape === 'curly') && [-16,-8,0,8,16].map((x,i) => <circle key={x} cx={x} cy={-24-Math.sin(i)*4} r="7" fill={dog.coat} stroke="#d3c9bb" strokeWidth="0.6" />)}
+        {dog.shape === 'spots' && [[-12,-20],[14,-9],[-8,12],[10,5]].map(([x,y]) => <circle key={`${x},${y}`} cx={x} cy={y} r="4" fill="#343434" />)}
+        {dog.shape === 'patch' && <ellipse cx="-10" cy="-15" rx="10" ry="12" fill="#fff9eb" />}
+        <ellipse cy="0" rx="12" ry="9" fill="#fff4df" />
+        {eyes(-8,8,-13)}
+        <ellipse cy="-3" rx="4" ry="3" fill="#332b29" />
+        <path d="M 0 0 Q -4 6 -8 2 M 0 0 Q 4 6 8 2" fill="none" stroke="#49372e" strokeWidth="1.5" />
+        <path d={dog.id === 'casper' ? 'M 4 3 Q 18 2 13 12 Q 7 18 5 8 Z' : 'M -3 5 Q 0 17 4 5 Z'} fill="#f28ca5" stroke="#cc6b85" strokeWidth="0.7" />
+        {blush(-15,15,-3)}
+      </g>;
+    }
     switch (petId) {
       case "fish":
         return (
@@ -19767,7 +19794,7 @@ function SnowMonkeyTrackerInner() {
                     <div style={{ flex: 1, minWidth: 140 }}>
                       <div style={{ fontSize: 16, color: C.text, fontWeight: 700 }}>{equippedPet.name}</div>
                       <div style={{ fontSize: 12, color: C.textLight }}>
-                        {equippedPet.rarity.toUpperCase()} · {equippedPet.weeklyIncome} ★/week
+                        {equippedPet.rarity.toUpperCase()} · {equippedPet.daily ? `${equippedPet.daily} ★/day` : `${equippedPet.weeklyIncome} ★/week`}
                       </div>
                     </div>
                     {pendingIncome > 0 ? (
@@ -19923,7 +19950,7 @@ function SnowMonkeyTrackerInner() {
                               {isOwned ? pet.name : "Unknown"}
                             </div>
                             <div style={{ fontSize: 10, color: C.textLight, marginTop: 2 }}>
-                              {pet.weeklyIncome} ★/week
+                              {pet.daily ? `${pet.daily} ★/day` : `${pet.weeklyIncome} ★/week`}
                             </div>
                             {isEquipped && (
                               <div style={{ fontSize: 9, color: C.gold, fontWeight: 700, marginTop: 4, letterSpacing: 0.5 }}>
@@ -20015,7 +20042,7 @@ function SnowMonkeyTrackerInner() {
                   {pet.name}
                 </div>
                 <div style={{ fontSize: 13, color: C.textLight, marginBottom: 14 }}>
-                  Earns {pet.weeklyIncome} ★ per week!
+                  Earns {pet.daily || pet.weeklyIncome} ★ per {pet.daily ? "day" : "week"}!
                 </div>
 
                 {packResult.isDuplicate ? (
